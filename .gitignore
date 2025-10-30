@@ -1,0 +1,69 @@
+# === Derleme ve Çıktılar ===
+/build/
+/out/
+/bin/
+/lib/
+/obj/
+/Debug/
+/Release/
+/x64/
+/*.exe
+/*.dll
+/*.pdb
+/*.idb
+/*.ilk
+/*.lib
+/*.exp
+/*.log
+
+# === CMake ===
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+Testing/
+Makefile
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+
+# === Visual Studio / VSCode ===
+.vs/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sdf
+*.cache
+*.db
+*.VC.db
+*.VC.opendb
+
+# === SFML / Proje Assetleri ===
+# (Yalnızca ham kod ve ayar dosyalarını sakla)
+*.png
+*.jpg
+*.bmp
+*.ttf
+*.wav
+*.ogg
+*.mp3
+*.toml
+
+# === Sistem dosyaları ===
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# === Python, Notlar, Geçici ===
+__pycache__/
+*.pyc
+*.pyo
+*.tmp
+*.bak
+*.swp
+
+# === Çıktı klasörleri ===
+/ciktilar/
+/logs/
+/temp/
