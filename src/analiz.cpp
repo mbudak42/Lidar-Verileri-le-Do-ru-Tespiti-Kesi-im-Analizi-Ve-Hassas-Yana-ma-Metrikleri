@@ -10,34 +10,26 @@
 #include <limits>
 #include <algorithm>
 #include <vector>
-#include <optional>
 
-// ============================
-// === Global Parametreler ====
-// ============================
+// — Global —
 double RANSAC_EPS = 0.03;
 int    RANSAC_ITER = 1500;
 size_t MIN_INLIER_SAYI = 8;
 double KOSE_ACI_ALT_DEG = 60.0;
 double MAX_KESISIM_YARICAP = 5.0;
-std::optional<unsigned int> RNG_SEED;
+unsigned int RNG_SEED = 0;
 
-// ============================
-// === Yardımcı Fonksiyonlar ===
-// ============================
-
+// — Metin araçları —
 static inline void kirp(std::string& s) {
     size_t i = 0, j = s.size();
     while (i < j && std::isspace(static_cast<unsigned char>(s[i]))) ++i;
     while (j > i && std::isspace(static_cast<unsigned char>(s[j - 1]))) --j;
     s = s.substr(i, j - i);
 }
-
 static inline void yorum_sil(std::string& s) {
     auto pos = s.find('#');
     if (pos != std::string::npos) s.erase(pos);
 }
-
 static inline bool anahtar_deger_ayir(const std::string& satir, std::string& anahtar, std::string& deger) {
     auto pos = satir.find('=');
     if (pos == std::string::npos) return false;
@@ -46,13 +38,13 @@ static inline bool anahtar_deger_ayir(const std::string& satir, std::string& ana
     kirp(anahtar); kirp(deger);
     return !anahtar.empty();
 }
-
 static inline std::string tirnak_sil(const std::string& s) {
     if (s.size() >= 2 && ((s.front() == '"' && s.back() == '"') || (s.front() == '\'' && s.back() == '\'')))
         return s.substr(1, s.size() - 2);
     return s;
 }
 
+// — Dizi çözümleme —
 static bool dizi_satirlarini_topla(std::ifstream& dosya, std::string ilk_satir, std::string& tam_dizi) {
     tam_dizi = ilk_satir;
     while (tam_dizi.find(']') == std::string::npos) {
@@ -64,7 +56,6 @@ static bool dizi_satirlarini_topla(std::ifstream& dosya, std::string ilk_satir, 
     }
     return true;
 }
-
 static std::vector<double> dizi_ciftleri_coz(const std::string& ham) {
     std::vector<double> sonuc;
     std::string icerik = ham;
@@ -84,10 +75,7 @@ static std::vector<double> dizi_ciftleri_coz(const std::string& ham) {
     return sonuc;
 }
 
-// ============================
-// === TOML OKUMA =============
-// ============================
-
+// — TOML okuma —
 bool toml_oku(const std::string& dosya_yolu, LidarToml& cikti) {
     std::ifstream dosya(dosya_yolu);
     if (!dosya) {
@@ -128,8 +116,8 @@ bool toml_oku(const std::string& dosya_yolu, LidarToml& cikti) {
         if (!anahtar_deger_ayir(satir, anahtar, deger)) continue;
 
         if (bolum == HEADER) {
-            if (anahtar == "stamp")            cikti.baslik.zaman_damgasi = tirnak_sil(deger);
-            else if (anahtar == "frame_id")    cikti.baslik.cerceve_id = tirnak_sil(deger);
+            if (anahtar == "stamp")         cikti.baslik.zaman_damgasi = tirnak_sil(deger);
+            else if (anahtar == "frame_id") cikti.baslik.cerceve_id = tirnak_sil(deger);
         }
         else if (bolum == SCAN) {
             try {
@@ -158,14 +146,10 @@ bool toml_oku(const std::string& dosya_yolu, LidarToml& cikti) {
     return true;
 }
 
-// ============================
-// === FİLTRELE + DÖNÜŞÜM ====
-// ============================
-
+// — Dönüşüm + filtre —
 static inline bool gecerli_menzil(double r, const TaramaVerisi& t) {
     return (std::isfinite(r) && r > t.menzil_min && r < t.menzil_max);
 }
-
 void filtrele_ve_donustur(const TaramaVerisi& t,
     std::vector<double>& xs,
     std::vector<double>& ys,
@@ -186,19 +170,14 @@ void filtrele_ve_donustur(const TaramaVerisi& t,
     }
 }
 
-// ============================
-// === DOĞRU / PCA / RANSAC ===
-// ============================
-
+// — Doğru + RANSAC —
 static inline void dogru_normalize(Dogru& d) {
     const double n = std::hypot(d.a, d.b);
     if (n > 0) { d.a /= n; d.b /= n; d.c /= n; }
-    // Yönü kararlı tut: (a>0) veya (a≈0 ve b>=0)
     if (d.a < -1e-12 || (std::abs(d.a) < 1e-12 && d.b < 0)) {
         d.a = -d.a; d.b = -d.b; d.c = -d.c;
     }
 }
-
 static inline bool iki_noktadan_dogru(double x1, double y1, double x2, double y2, Dogru& d) {
     if (std::hypot(x2 - x1, y2 - y1) < 1e-12) return false;
     const double dx = x2 - x1, dy = y2 - y1;
@@ -206,9 +185,8 @@ static inline bool iki_noktadan_dogru(double x1, double y1, double x2, double y2
     dogru_normalize(d);
     return true;
 }
-
 static inline double nokta_dogrudan_mesafe(double x, double y, const Dogru& d) {
-    return std::abs(d.a * x + d.b * y + d.c); // a,b birim normal ⇒ payda 1
+    return std::abs(d.a * x + d.b * y + d.c);
 }
 
 static Dogru pca_refit_line(const std::vector<double>& xs,
@@ -293,7 +271,7 @@ std::vector<Dogru> dogrulari_bul_ransac(const std::vector<double>& xs,
     std::vector<char> kullanildi(n, 0);
 
     std::mt19937 rng;
-    if (RNG_SEED) rng.seed(*RNG_SEED);
+    if (RNG_SEED) rng.seed(RNG_SEED);
     else { std::random_device rd; rng.seed(rd()); }
 
     while (true) {
@@ -304,7 +282,7 @@ std::vector<Dogru> dogrulari_bul_ransac(const std::vector<double>& xs,
         if (aday.size() < min_inlier) break;
 
         const long long m = static_cast<long long>(aday.size());
-        const long long maxIter = (m * (m - 1)) / 2; // tüm çiftler
+        const long long maxIter = (m * (m - 1)) / 2;
         const int iter_cap = static_cast<int>(std::min<long long>(iter, std::max<long long>(1, maxIter)));
 
         std::vector<size_t> inliers;
@@ -319,41 +297,32 @@ std::vector<Dogru> dogrulari_bul_ransac(const std::vector<double>& xs,
     return dogrular;
 }
 
-// ============================
-// === GEOMETRİ ===============
-// ============================
-
+// — Geometri —
 bool kesisim_noktasi(const Dogru& d1, const Dogru& d2, double& x, double& y) {
-    const double det = d1.a * d2.b - d2.a * d1.b; // = sin(theta) (a,b birim normal)
-    if (std::abs(det) < 1e-6) return false;       // daha makul eşik
+    const double det = d1.a * d2.b - d2.a * d1.b;
+    if (std::abs(det) < 1e-6) return false;
     x = (d1.b * d2.c - d2.b * d1.c) / det;
     y = (d2.a * d1.c - d1.a * d2.c) / det;
     return true;
 }
-
 double dogrular_arasi_aci_rad(const Dogru& d1, const Dogru& d2) {
     const double dot = d1.a * d2.a + d1.b * d2.b;
     const double n1 = std::hypot(d1.a, d1.b);
     const double n2 = std::hypot(d2.a, d2.b);
     if (n1 == 0.0 || n2 == 0.0) return 0.0;
-
     const double cosang = std::clamp(dot / (n1 * n2), -1.0, 1.0);
     double ang = std::acos(cosang);
-    if (ang > PI / 2) ang = PI - ang; // keskin açıyı tercih et
+    if (ang > PI / 2) ang = PI - ang;
     return ang;
 }
 
-// ============================
-// === ARGÜMAN ÇÖZÜMLEME =====
-// ============================
-
+// — Argümanlar —
 void parse_args(int argc, char** argv,
     std::string& toml_path,
     double& eps,
     size_t& min_inlier,
     double& angle_min_deg,
-    double& max_r,
-    std::optional<unsigned int>& seed_opt) {
+    double& max_r) {
     if (argc >= 2 && argv[1][0] != '-') toml_path = argv[1];
 
     for (int i = 1; i < argc; ++i) {
@@ -365,6 +334,6 @@ void parse_args(int argc, char** argv,
         else if (a == "--min-inlier" && need(1)) min_inlier = static_cast<size_t>(std::stoll(argv[++i]));
         else if (a == "--angle-min-deg" && need(1)) angle_min_deg = std::stod(argv[++i]);
         else if (a == "--max-r" && need(1)) max_r = std::stod(argv[++i]);
-        else if (a == "--seed" && need(1)) seed_opt = static_cast<unsigned int>(std::stoul(argv[++i]));
+        else if (a == "--seed" && need(1)) RNG_SEED = static_cast<unsigned int>(std::stoul(argv[++i]));
     }
 }

@@ -3,17 +3,13 @@
 
 #include <vector>
 #include <string>
-#include <optional>
-#include <cstddef>   // size_t
-#include <cmath>     // std::hypot
+#include <cstddef>
+#include <cmath>
 
-// ========================
-// === Veri Yapıları =====
-// ========================
-
+// — Türler —
 struct BaslikBilgisi {
-    std::string zaman_damgasi; // stamp
-    std::string cerceve_id;    // frame_id
+    std::string zaman_damgasi;
+    std::string cerceve_id;
 };
 
 struct TaramaVerisi {
@@ -34,30 +30,20 @@ struct LidarToml {
 };
 
 struct Dogru {
-    // ax + by + c = 0  (normal form; normalize edilecek)
-    double a = 0.0;
-    double b = 0.0;
-    double c = 0.0;
-    std::vector<size_t> ic_noktalar; // inlier indeksleri
+    double a = 0.0, b = 0.0, c = 0.0;
+    std::vector<size_t> ic_noktalar;
 };
 
-// ========================
-// === Sabitler/Paramlar ==
-// ========================
-
+// — Parametreler —
 constexpr double PI = 3.14159265358979323846;
-
+extern unsigned int RNG_SEED;     // 0: rastgele, >0: sabit
 extern double RANSAC_EPS;
 extern int    RANSAC_ITER;
 extern size_t MIN_INLIER_SAYI;
-extern double KOSE_ACI_ALT_DEG;      // dereceler
-extern double MAX_KESISIM_YARICAP;   // metre
-extern std::optional<unsigned int> RNG_SEED;
+extern double KOSE_ACI_ALT_DEG;
+extern double MAX_KESISIM_YARICAP;
 
-// ========================
-// === Fonksiyonlar =======
-// ========================
-
+// — Arayüz —
 bool toml_oku(const std::string& dosya_yolu, LidarToml& cikti);
 
 void filtrele_ve_donustur(const TaramaVerisi& t,
@@ -72,7 +58,6 @@ std::vector<Dogru> dogrulari_bul_ransac(const std::vector<double>& xs,
     size_t min_inlier);
 
 bool kesisim_noktasi(const Dogru& d1, const Dogru& d2, double& x, double& y);
-
 double dogrular_arasi_aci_rad(const Dogru& d1, const Dogru& d2);
 
 void parse_args(int argc, char** argv,
@@ -80,7 +65,6 @@ void parse_args(int argc, char** argv,
     double& eps,
     size_t& min_inlier,
     double& angle_min_deg,
-    double& max_r,
-    std::optional<unsigned int>& seed_opt);
+    double& max_r);
 
-#endif // ANALIZ_HPP
+#endif
